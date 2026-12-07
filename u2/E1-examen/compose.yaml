@@ -1,0 +1,90 @@
+name: examen-u2-e1
+
+# ---------------------------------------------------------------------------
+# Examen U2-E1: SSH, FTP, DNS y DHCP en una red Docker aislada
+#
+#   dns   192.168.50.2    BIND9, zona chema.osvp
+#   dhcp  192.168.50.3    ISC DHCP, rango 192.168.50.100 - 192.168.50.200
+#   pc1   192.168.50.11   SSH publicado en el puerto ${SSH_PC1_PORT} del Ubuntu
+#   pc2   192.168.50.12   Servidor FTP de destino
+#   pc3   (por DHCP)      Arranca con una IP temporal de Docker (.240 - .254)
+#
+# Los rangos no se pisan: IPs fijas (.2 - .12), DHCP (.100 - .200) y
+# las que reparte Docker (ip_range .240/28).
+# ---------------------------------------------------------------------------
+
+x-pc: &pc
+  build:
+    context: ./pc
+    args:
+      PC_PASSWORD: ${PC_PASSWORD}
+  image: examen-u2-pc:latest
+  cap_add:
+    - NET_ADMIN          # Necesario para "ip addr flush" y dhclient
+  dns: 192.168.50.2
+  dns_search: chema.osvp
+  restart: unless-stopped
+
+services:
+
+  dns:
+    image: ubuntu/bind9:latest
+    container_name: dns
+    hostname: ns1
+    command: ["-c", "/etc/bind/examen/named.conf"]
+    volumes:
+      - ./dns:/etc/bind/examen:ro
+    networks:
+      red-examen:
+        ipv4_address: 192.168.50.2
+    restart: unless-stopped
+
+  dhcp:
+    image: networkboot/dhcpd:latest
+    container_name: dhcp
+    entrypoint: >
+      /bin/sh -c "touch /data/dhcpd.leases &&
+      exec /usr/sbin/dhcpd -4 -f -d --no-pid -cf /data/dhcpd.conf -lf /data/dhcpd.leases eth0 > /var/log/dhcpd.log 2>&1"
+    volumes:
+      - ./dhcp:/data
+    networks:
+      red-examen:
+        ipv4_address: 192.168.50.3
+    restart: unless-stopped
+
+  pc1:
+    <<: *pc
+    container_name: pc1
+    hostname: pc1
+    ports:
+      - "${SSH_PC1_PORT:-2221}:22"
+    networks:
+      red-examen:
+        ipv4_address: 192.168.50.11
+
+  pc2:
+    <<: *pc
+    container_name: pc2
+    hostname: pc2
+    networks:
+      red-examen:
+        ipv4_address: 192.168.50.12
+
+  pc3:
+    <<: *pc
+    container_name: pc3
+    hostname: pc3
+    networks:
+      - red-examen
+
+networks:
+  red-examen:
+    name: red-examen
+    driver: bridge
+    driver_opts:
+      com.docker.network.bridge.name: br-examen
+    ipam:
+      config:
+        - subnet: 192.168.50.0/24
+          gateway: 192.168.50.1
+          ip_range: 192.168.50.240/28

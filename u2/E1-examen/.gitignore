@@ -1,0 +1,2 @@
+# Concesiones que genera el servidor DHCP al arrancar
+dhcp/dhcpd.leases*
