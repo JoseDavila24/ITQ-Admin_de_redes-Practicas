@@ -1,0 +1,68 @@
+name: practica-u4-p1
+
+# ---------------------------------------------------------------------------
+# Práctica U4-P1: Políticas de seguridad en servicios Docker
+#
+#   ftp   puerto 21 (+ 40000-40009)  Política 1: Identificación y Autenticación
+#   ssh   puerto 2222                Política 2: Contraseñas
+#   web   puerto 80                  Política 3: Acceso Remoto
+#   Extra: Política de Uso Aceptable (AUP) con banners en ftp y ssh
+#
+# IP_UBUNTU y RED_PERMITIDA vienen del archivo .env (se genera con un
+# comando del README).
+# ---------------------------------------------------------------------------
+
+services:
+
+  # ------------- Política 1: Identificación y Autenticación ----------------
+  ftp:
+    build: ./ftp
+    image: politicas-ftp:latest
+    container_name: ftp
+    hostname: ftp
+    environment:
+      IP_UBUNTU: ${IP_UBUNTU:?Falta IP_UBUNTU. Ejecuta primero el comando que crea el archivo .env (ver README)}
+    ports:
+      - "21:21"
+      - "40000-40009:40000-40009"
+    networks:
+      - red-politicas
+    restart: unless-stopped
+
+  # ------------------------ Política 2: Contraseñas -------------------------
+  ssh:
+    build: ./ssh
+    image: politicas-ssh:latest
+    container_name: ssh
+    hostname: ssh
+    ports:
+      - "2222:22"
+    networks:
+      - red-politicas
+    restart: unless-stopped
+
+  # ----------------------- Política 3: Acceso Remoto ------------------------
+  web:
+    image: httpd:2.4
+    container_name: web
+    hostname: web
+    environment:
+      RED_PERMITIDA: ${RED_PERMITIDA:?Falta RED_PERMITIDA. Ejecuta primero el comando que crea el archivo .env (ver README)}
+    ports:
+      - "80:80"
+    volumes:
+      - ./http/httpd-acceso.conf:/usr/local/apache2/conf/extra/httpd-acceso.conf:ro
+      - ./http/index.html:/usr/local/apache2/htdocs/index.html:ro
+      - ./http/denegado.html:/usr/local/apache2/htdocs/denegado.html:ro
+    # Añade un Include a httpd.conf (una sola vez) y arranca Apache
+    command: >
+      sh -c "grep -q 'httpd-acceso.conf' /usr/local/apache2/conf/httpd.conf ||
+             echo 'Include conf/extra/httpd-acceso.conf' >> /usr/local/apache2/conf/httpd.conf;
+             exec httpd-foreground"
+    networks:
+      - red-politicas
+    restart: unless-stopped
+
+networks:
+  red-politicas:
+    name: red-politicas

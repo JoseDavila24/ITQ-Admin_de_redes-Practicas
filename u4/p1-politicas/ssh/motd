@@ -1,0 +1,7 @@
+
+  Recordatorio (Politica de contrasenas del laboratorio):
+   - Minimo 10 caracteres con mayuscula, minuscula, numero y simbolo.
+   - La contrasena caduca cada 90 dias (aviso 7 dias antes).
+   - No se pueden reutilizar las 3 ultimas contrasenas.
+   - Consulte su caducidad con:  chage -l $USER
+

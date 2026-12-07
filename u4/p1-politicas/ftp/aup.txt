@@ -1,0 +1,12 @@
+******************************************************************
+*  SERVIDOR FTP - LABORATORIO DE ADMINISTRACION DE REDES (ITQ)   *
+*                   POLITICA DE USO ACEPTABLE                     *
+*                                                                 *
+*  Permitido:  subir y descargar archivos de la practica en su    *
+*              carpeta personal, con su propia cuenta.            *
+*  Prohibido:  compartir credenciales, subir software, archivos   *
+*              ajenos al curso o intentar acceder a otras cuentas.*
+*                                                                 *
+*  Todas las conexiones, inicios de sesion y transferencias se    *
+*  registran con IP de origen, usuario y hora.                    *
+******************************************************************
