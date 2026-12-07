@@ -18,24 +18,40 @@ Sustituye `<IP_UBUNTU>` por la IP del servidor Ubuntu (`hostname -I`) y `<IP_FED
 ```bash
 sudo ufw allow 20,21/tcp
 sudo ufw allow 40000:40009/tcp
+sudo ufw allow 2121/tcp
+sudo ufw allow 18700:18710/tcp
 ```
 
-## 2. Servidor FTP inseguro
+## 2. Crear los dos servidores (detenidos)
 
 ```bash
-docker run -d \
-  --name ftp-inseguro \
-  --network host \
-  -e FTP_USER=alumno \
-  -e FTP_PASS=1234 \
-  -e PASV_ADDRESS=<IP_UBUNTU> \
-  -e PASV_MIN_PORT=40000 \
-  -e PASV_MAX_PORT=40009 \
-  fauria/vsftpd
+cd ~/ITQ-Admin_de_redes-Practicas/u3/E1-examen
+```
+
+Guarda la IP actual de Ubuntu en `.env`. Es la IP que los servidores anuncian al cliente para las conexiones de datos:
+
+```bash
+echo "IP_UBUNTU=$(hostname -I | awk '{print $1}')" > .env && cat .env
+```
+
+`create` crea los contenedores sin arrancarlos:
+
+```bash
+docker compose create
 ```
 
 ```bash
-docker ps | grep ftp-inseguro
+docker compose ps -a
+```
+
+Los dos deben aparecer en estado `created`.
+
+> Si DHCP le cambia la IP a Ubuntu, repite el `echo` y luego `docker compose create --force-recreate`.
+
+### Arrancar el servidor inseguro
+
+```bash
+docker compose start ftp-inseguro
 ```
 
 ## 3. Iniciar la captura en Fedora
@@ -127,23 +143,17 @@ Sat Dec  5 19:29:39 2026 [pid 21] [alumno] FAIL LOGIN: Client "<IP_FEDORA>"
 
 ## 6. Comparación con FTPS (cifrado)
 
-```bash
-sudo ufw allow 2121/tcp
-sudo ufw allow 18700:18710/tcp
-```
+Detén el servidor inseguro y arranca el seguro:
 
 ```bash
-docker run -d \
-  --name ftp-seguro \
-  -p 2121:21 \
-  -p 18700-18710:18700-18710 \
-  -e BF_FTPS_EXTERNAL_IP=<IP_UBUNTU> \
-  -e BF_FTPS_VSFTPD_USER=alumno \
-  -e BF_FTPS_VSFTPD_PASS=1234 \
-  -e BF_FTPS_VSFTPD_PASV_MIN_PORT=18700 \
-  -e BF_FTPS_VSFTPD_PASV_MAX_PORT=18710 \
-  -e BF_FTPS_VSFTPD_ENABLE_DEBUG_LOG=1 \
-  bfren/ftps:latest
+docker compose stop ftp-inseguro
+docker compose start ftp-seguro
+```
+
+Espera a que aparezca `(healthy)` (unos 15 s; genera su certificado al arrancar):
+
+```bash
+docker compose ps
 ```
 
 Captura en Wireshark con el filtro `port 2121 or portrange 18700-18710` y desde Fedora:
@@ -159,7 +169,7 @@ curl -k --ssl-reqd -u alumno:clave_erronea ftp://<IP_UBUNTU>:2121/
 - **Logs:** el servidor registra el comando, pero oculta la contraseña.
 
 ```bash
-docker logs ftp-seguro 2>&1 | grep -v 127.0.0.1
+docker exec ftp-seguro cat /var/log/vsftpd.log | grep -v 127.0.0.1
 ```
 
 ```
@@ -178,12 +188,20 @@ docker logs ftp-seguro 2>&1 | grep -v 127.0.0.1
 | Contraseña en Wireshark | **Visible (`PASS 1234`)** | Cifrada |
 | Contenido del archivo | Legible | Cifrado |
 | Contraseña en el log | No aparece | Oculta (`PASS <password>`) |
-| Log | `docker exec ftp-inseguro cat /var/log/vsftpd.log` | `docker logs ftp-seguro` |
+| Log | `docker exec ftp-inseguro cat /var/log/vsftpd.log` | `docker exec ftp-seguro cat /var/log/vsftpd.log` |
 
 ---
 
-## 7. Limpieza
+## 7. Detener y limpiar
+
+Detener sin borrar (para volver a usarlos con `start`):
 
 ```bash
-docker rm -f ftp-inseguro ftp-seguro
+docker compose stop
+```
+
+Borrar los contenedores:
+
+```bash
+docker compose down
 ```

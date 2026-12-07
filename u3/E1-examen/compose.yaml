@@ -1,0 +1,42 @@
+name: examen-e1-ftp
+
+# ---------------------------------------------------------------------------
+# Dos servidores FTP para el examen. Se CREAN sin arrancar y se inician uno
+# por uno (ver README):
+#   docker compose create
+#   docker compose start ftp-inseguro
+#
+# IP_UBUNTU viene del archivo .env (se genera con un comando del README).
+# Es la IP que el servidor anuncia al cliente para las conexiones de datos.
+# ---------------------------------------------------------------------------
+
+services:
+
+  # FTP sin cifrar: puerto 21, red del host (los logs muestran la IP real del cliente)
+  ftp-inseguro:
+    image: fauria/vsftpd
+    container_name: ftp-inseguro
+    network_mode: host
+    # La imagen no atiende la señal de parada: sin esto, "stop" espera 10 s
+    stop_grace_period: 2s
+    environment:
+      FTP_USER: alumno
+      FTP_PASS: "1234"
+      PASV_ADDRESS: ${IP_UBUNTU:?Falta IP_UBUNTU. Ejecuta primero el comando que crea el archivo .env (ver README)}
+      PASV_MIN_PORT: 40000
+      PASV_MAX_PORT: 40009
+
+  # FTPS (FTP sobre TLS): puerto 2121 del host -> 21 del contenedor
+  ftp-seguro:
+    image: bfren/ftps:latest
+    container_name: ftp-seguro
+    ports:
+      - "2121:21"
+      - "18700-18710:18700-18710"
+    environment:
+      BF_FTPS_EXTERNAL_IP: ${IP_UBUNTU:?Falta IP_UBUNTU. Ejecuta primero el comando que crea el archivo .env (ver README)}
+      BF_FTPS_VSFTPD_USER: alumno
+      BF_FTPS_VSFTPD_PASS: "1234"
+      BF_FTPS_VSFTPD_MIN_PORT: 18700
+      BF_FTPS_VSFTPD_MAX_PORT: 18710
+      BF_FTPS_VSFTPD_ENABLE_DEBUG_LOG: 1
