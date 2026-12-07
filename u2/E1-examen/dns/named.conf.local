@@ -1,0 +1,5 @@
+// Zonas del examen
+zone "chema.osvp" {
+    type master;
+    file "/etc/bind/examen/db.chema.osvp";
+};
