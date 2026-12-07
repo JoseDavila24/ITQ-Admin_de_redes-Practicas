@@ -311,16 +311,38 @@ docker exec -it ssh passwd profesor
 
 Escribe `1234`: `BAD PASSWORD: The password contains less than 1 uppercase letters`. Pulsa `Ctrl+C` para salir sin cambiarla.
 
-Registro de sshd (accesos aceptados y fallidos):
+Registro de autenticación dentro del contenedor. `rsyslog` guarda en `/var/log/auth.log`, con fecha y hora, lo que hacen `sshd` y PAM: accesos, contraseñas caducadas, cambios de contraseña y rechazos.
 
 ```bash
-docker logs ssh 2>&1 | grep -E "Accepted|Failed|maximum authentication"
+docker exec ssh cat /var/log/auth.log
+```
+
+Solo los eventos de la política:
+
+```bash
+docker exec ssh grep -E "expired|password changed|Accepted|Failed|maximum authentication" /var/log/auth.log
 ```
 
 ```
-Accepted keyboard-interactive/pam for alumno from <IP_FEDORA> port 51168 ssh2
-Failed keyboard-interactive/pam for root from <IP_FEDORA> port 51178 ssh2
-maximum authentication attempts exceeded for root from <IP_FEDORA> port 51178 ssh2 [preauth]
+Dec  7 08:07:18 ssh sshd[29]: pam_unix(sshd:account): expired password for user alumno (root enforced)
+Dec  7 08:07:18 ssh sshd[29]: pam_unix(sshd:chauthtok): password changed for alumno
+Dec  7 08:07:18 ssh sshd[27]: Accepted keyboard-interactive/pam for alumno from <IP_FEDORA> port 47218 ssh2
+Dec  7 08:07:27 ssh sshd[51]: Failed keyboard-interactive/pam for root from <IP_FEDORA> port 44194 ssh2
+Dec  7 08:07:32 ssh sshd[51]: error: maximum authentication attempts exceeded for root from <IP_FEDORA> port 44194 ssh2 [preauth]
+```
+
+| Línea del log | Qué demuestra |
+| :--- | :--- |
+| `expired password for user alumno` | La contraseña temporal estaba caducada (`chage -d 0`) |
+| `password changed for alumno` | El usuario la cambió por una que cumple la política |
+| `Accepted ... for alumno from <IP_FEDORA>` | Acceso correcto, con la IP de origen |
+| `Failed ... for root` | `root` rechazado (`PermitRootLogin no`) |
+| `maximum authentication attempts exceeded` | Conexión cortada a los 3 intentos (`MaxAuthTries 3`) |
+
+En vivo, mientras haces las pruebas desde Fedora:
+
+```bash
+docker exec ssh tail -f /var/log/auth.log
 ```
 
 ### Volver a empezar
@@ -535,7 +557,7 @@ Tras escribir la contraseña aparece el recordatorio del `motd`:
 | Política | Servicio | Prueba clave desde Fedora | Evidencia en Ubuntu | Resultado |
 | :--- | :--- | :--- | :--- | :--- |
 | Identificación y Autenticación | FTP | `alumno` entra; `invitado`, `root` y anónimo reciben `530` | `/var/log/vsftpd.log`: `OK LOGIN`, `530 Permission denied`, `FAIL LOGIN` | ✅ |
-| Contraseñas | SSH | Cambio obligatorio; `BAD PASSWORD` con contraseñas débiles; historial | `chage -l`, `/etc/shadow`, `docker logs ssh` | ✅ |
+| Contraseñas | SSH | Cambio obligatorio; `BAD PASSWORD` con contraseñas débiles; historial | `chage -l`, `/etc/shadow`, `/var/log/auth.log` | ✅ |
 | Acceso Remoto | HTTP | Fedora `200`; otra red `403` | `access.log` (IP + código), `error.log` (`AH01630`) | ✅ |
 | Uso Aceptable (extra) | FTP y SSH | Aviso antes del login | `ftp/aup.txt`, `ssh/aup.txt` | ✅ |
 
@@ -549,6 +571,7 @@ Tras escribir la contraseña aparece el recordatorio del `motd`:
 | `ssh/pwquality.conf` | 2: longitud y complejidad |
 | `ssh/Dockerfile` | 2: historial (`pam_pwhistory`), caducidad (`chage`, `login.defs`), cuentas |
 | `ssh/sshd-politicas.conf` | 2: PAM, sin root, 3 intentos; AUP con `Banner` |
+| `ssh/arranque.sh` | 2: arranca `rsyslog` (log en `/var/log/auth.log`) y `sshd` |
 | `ssh/aup.txt`, `ssh/motd` | AUP de SSH |
 | `http/httpd-acceso.conf` | 3: `Require ip`, página 403, logs |
 | `http/index.html`, `http/denegado.html` | 3: páginas de acceso permitido y denegado |

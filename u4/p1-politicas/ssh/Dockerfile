@@ -3,9 +3,11 @@ ENV DEBIAN_FRONTEND=noninteractive
 
 RUN apt-get update && \
     apt-get install -y --no-install-recommends \
-        openssh-server libpam-pwquality cracklib-runtime && \
+        openssh-server libpam-pwquality cracklib-runtime rsyslog && \
     rm -rf /var/lib/apt/lists/* && \
-    mkdir -p /run/sshd
+    mkdir -p /run/sshd && \
+# rsyslog sin el módulo del kernel (no existe dentro de un contenedor)
+    sed -i '/imklog/s/^/#/' /etc/rsyslog.conf
 
 # --- Cuentas (se crean ANTES de activar la política) ---------------------
 #   alumno   -> contraseña temporal CADUCADA: debe cambiarla al entrar
@@ -35,6 +37,8 @@ COPY motd /etc/motd
 # Quita los mensajes genéricos de Ubuntu para que solo se vea el recordatorio
 RUN rm -f /etc/update-motd.d/* /etc/legal
 
+COPY arranque.sh /usr/local/bin/arranque.sh
+
 EXPOSE 22
-# -e envía el log de sshd a la salida estándar: docker logs ssh
-CMD ["/usr/sbin/sshd", "-D", "-e"]
+# Arranca rsyslog (registro en /var/log/auth.log) y sshd
+CMD ["/usr/local/bin/arranque.sh"]
