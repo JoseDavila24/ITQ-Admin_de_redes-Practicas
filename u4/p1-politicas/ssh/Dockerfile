@@ -32,6 +32,8 @@ RUN sed -i '/pam_unix.so/i password\trequired\t\t\tpam_pwhistory.so remember=3 u
 COPY sshd-politicas.conf /etc/ssh/sshd_config.d/politicas.conf
 COPY aup.txt /etc/ssh/aup.txt
 COPY motd /etc/motd
+# Quita los mensajes genéricos de Ubuntu para que solo se vea el recordatorio
+RUN rm -f /etc/update-motd.d/* /etc/legal
 
 EXPOSE 22
 # -e envía el log de sshd a la salida estándar: docker logs ssh

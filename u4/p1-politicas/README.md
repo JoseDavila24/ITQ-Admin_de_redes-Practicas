@@ -191,7 +191,7 @@ docker exec ftp tail -f /var/log/vsftpd.log
 | :--- | :--- | :--- |
 | Longitud mínima | `ssh/pwquality.conf` → `minlen` | 10 caracteres |
 | Complejidad | `ucredit`, `lcredit`, `dcredit`, `ocredit = -1` | Al menos 1 mayúscula, 1 minúscula, 1 número y 1 símbolo |
-| Sin palabras de diccionario ni el nombre de usuario | `dictcheck = 1`, `usercheck = 1` | Rechaza `password`, `alumno2026`… |
+| Sin secuencias simples ni el nombre de usuario | `dictcheck = 1`, `usercheck = 1` | Rechaza `Abcdef#12345`, `Alumno#2026x`… |
 | Diferente a la anterior | `difok = 3` | Al menos 3 caracteres distintos |
 | Sin repeticiones | `maxrepeat = 3` | Rechaza `aaaa` |
 | Historial | `pam_pwhistory.so remember=3` en `/etc/pam.d/common-password` | No se pueden reutilizar las 3 últimas |
@@ -215,11 +215,11 @@ docker exec ftp tail -f /var/log/vsftpd.log
 ssh -p 2222 alumno@<IP_UBUNTU>
 ```
 
-Primero aparece el aviso de uso aceptable (ver [Extra](#extra-política-de-uso-aceptable-aup)). Escribe `Temporal#2026`. El servidor detecta que está caducada y obliga a cambiarla:
+Primero aparece el aviso de uso aceptable (ver [Extra](#extra-política-de-uso-aceptable-aup)). Escribe `Temporal#2026`. El servidor detecta que está caducada y obliga a cambiarla antes de dejarte entrar:
 
 ```
-WARNING: Your password has expired.
-You must change your password now and login again!
+(alumno@<IP_UBUNTU>) Password:
+(alumno@<IP_UBUNTU>) You are required to change your password immediately (administrator enforced).
 Changing password for alumno.
 Current password:
 ```
@@ -231,16 +231,13 @@ Escribe de nuevo `Temporal#2026` y prueba estas contraseñas nuevas, una por una
 | `Corta#1` | Longitud | `BAD PASSWORD: The password is shorter than 10 characters` |
 | `contrasena#2026` | Sin mayúscula | `BAD PASSWORD: The password contains less than 1 uppercase letters` |
 | `Contrasena2026` | Sin símbolo | `BAD PASSWORD: The password contains less than 1 non-alphanumeric characters` |
-| `Password#2026` | Palabra de diccionario | `BAD PASSWORD: The password fails the dictionary check - ...` |
-| **`Fedora#Lab2026`** | **Cumple todo** | `passwd: password updated successfully` |
+| `Alumno#2026x` | Contiene el usuario | `BAD PASSWORD: The password contains the user name in some form` |
+| `Abcdef#12345` | Secuencia simple (diccionario) | `BAD PASSWORD: The password fails the dictionary check - it is too simplistic/systematic` |
+| **`Fedora#Lab2026`** | **Cumple todo** | Pide `Retype new password:` y **entra** directamente |
 
-> Tras 3 intentos fallidos (`retry=3`) la conexión se cierra: vuelve a entrar con `Temporal#2026` y sigue probando. Cuando la contraseña se acepta, SSH también cierra la sesión para que entres con la nueva.
+> Cada cambio admite 3 intentos (`retry=3`). Al tercer rechazo vuelve a salir `Password:`: escribe otra vez `Temporal#2026` (sigue siendo la vigente) y continúa con las siguientes de la tabla.
 
-**2. Entrar con la contraseña nueva y revisar la caducidad**
-
-```bash
-ssh -p 2222 alumno@<IP_UBUNTU>
-```
+**2. Revisar la caducidad**
 
 Al entrar aparece el recordatorio de la política (`/etc/motd`). Dentro del contenedor:
 
@@ -266,13 +263,15 @@ Dentro de la misma sesión:
 passwd
 ```
 
-Contraseña actual: `Fedora#Lab2026`. Como nueva, escribe la temporal `Temporal#2026`:
+Contraseña actual: `Fedora#Lab2026`. Como nueva, escribe la anterior, `Temporal#2026` (dos veces). Cumple las reglas de calidad, pero ya se usó:
 
 ```
 Password has been already used. Choose another.
+passwd: Have exhausted maximum number of retries for service
+passwd: password unchanged
 ```
 
-Sal con `exit`.
+Sal con `exit` y vuelve a entrar con `Fedora#Lab2026` para comprobar que el acceso ya no pide cambio.
 
 **4. Usuario con contraseña vigente (`profesor`)** y **`root` bloqueado**
 
@@ -286,12 +285,13 @@ Entra directo, sin cambio obligatorio. Dentro, `chage -l profesor` muestra la ca
 ssh -p 2222 root@<IP_UBUNTU>
 ```
 
-Tras 3 contraseñas, se corta la conexión (`MaxAuthTries 3`) aunque se escribiera la correcta:
+`PermitRootLogin no` rechaza cualquier contraseña de `root`, y a los 3 intentos se corta la conexión (`MaxAuthTries 3`):
 
 ```
-Permission denied, please try again.
-Permission denied, please try again.
-root@<IP_UBUNTU>: Permission denied (publickey,password).
+(root@<IP_UBUNTU>) Password:
+(root@<IP_UBUNTU>) Password:
+(root@<IP_UBUNTU>) Password:
+Received disconnect from <IP_UBUNTU> port 2222:2: Too many authentication failures
 ```
 
 ### Evidencia en el servidor (Ubuntu)
@@ -309,18 +309,18 @@ Las reglas también se aplican al administrador:
 docker exec -it ssh passwd profesor
 ```
 
-Escribe `1234`: `BAD PASSWORD: The password is shorter than 10 characters`. Pulsa `Ctrl+C` para salir sin cambiarla.
+Escribe `1234`: `BAD PASSWORD: The password contains less than 1 uppercase letters`. Pulsa `Ctrl+C` para salir sin cambiarla.
 
-Registro de sshd (accesos aceptados, fallidos, contraseñas caducadas):
+Registro de sshd (accesos aceptados y fallidos):
 
 ```bash
-docker logs ssh 2>&1 | grep -E "Accepted|Failed|expired|maximum authentication"
+docker logs ssh 2>&1 | grep -E "Accepted|Failed|maximum authentication"
 ```
 
 ```
-Accepted password for alumno from <IP_FEDORA> port 51234 ssh2
-Failed password for root from <IP_FEDORA> port 51240 ssh2
-error: maximum authentication attempts exceeded for root from <IP_FEDORA> port 51240 ssh2 [preauth]
+Accepted keyboard-interactive/pam for alumno from <IP_FEDORA> port 51168 ssh2
+Failed keyboard-interactive/pam for root from <IP_FEDORA> port 51178 ssh2
+maximum authentication attempts exceeded for root from <IP_FEDORA> port 51178 ssh2 [preauth]
 ```
 
 ### Volver a empezar
@@ -338,11 +338,11 @@ docker compose up -d --force-recreate ssh
 | Prueba | Esperado |
 | :--- | :--- |
 | Primer acceso de `alumno` | Obliga a cambiar la contraseña caducada |
-| Contraseñas cortas, sin complejidad o de diccionario | `BAD PASSWORD: ...` |
-| Contraseña que cumple la política | `password updated successfully` |
+| Contraseñas cortas, sin complejidad, con el usuario o simples | `BAD PASSWORD: ...` |
+| Contraseña que cumple la política | Se acepta y entra |
 | Reutilizar una anterior | `Password has been already used` |
 | `chage -l` | Caduca a los 90 días, aviso a los 7 |
-| `root` por SSH | Rechazado |
+| `root` por SSH | Rechazado; se corta a los 3 intentos |
 
 ---
 
@@ -425,6 +425,8 @@ Fedora recibe `200`. Cualquier otro equipo de la red (por ejemplo, un celular en
 Para dejarlo como al principio, vuelve a ejecutar el comando que genera `.env` (ver [Preparación](#preparación-en-ubuntu)) y `docker compose up -d web`.
 
 ### Evidencia en el servidor (Ubuntu)
+
+> `docker compose up -d web` recrea el contenedor y **vacía sus logs**. Revisa los logs después de cada prueba, antes de cambiar `RED_PERMITIDA`.
 
 Accesos con IP de origen y código de respuesta:
 
@@ -511,7 +513,7 @@ ssh -p 2222 profesor@<IP_UBUNTU>
 *  Cada intento de acceso se registra. Al continuar, acepta esta  *
 *  politica. Si no esta autorizado, desconectese ahora.           *
 ******************************************************************
-profesor@<IP_UBUNTU>'s password:
+(profesor@<IP_UBUNTU>) Password:
 ```
 
 Tras escribir la contraseña aparece el recordatorio del `motd`:
