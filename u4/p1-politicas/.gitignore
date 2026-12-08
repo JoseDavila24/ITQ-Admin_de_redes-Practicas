@@ -1,2 +1,6 @@
 # Lo genera un comando del README con la IP de cada laboratorio
 .env
+
+# Generados por los scripts de las políticas 5 y 6
+bitacora/
+respaldos/
