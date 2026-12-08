@@ -3,14 +3,30 @@ name: practica-u4-p1
 # ---------------------------------------------------------------------------
 # Práctica U4-P1: Políticas de seguridad en servicios Docker
 #
-#   ftp   puerto 21 (+ 40000-40009)  Política 1: Identificación y Autenticación
-#   ssh   puerto 2222                Política 2: Contraseñas
-#   web   puerto 80                  Política 3: Acceso Remoto
-#   Extra: Política de Uso Aceptable (AUP) con banners en ftp y ssh
+# Seis políticas con solo tres contenedores (ver README.md):
+#
+#   ftp   puerto 21 (+ 40000-40009)  1. Identificación y Autenticación
+#                                    3. Uso Aceptable (banner)
+#   ssh   puerto 2222                2. Contraseñas
+#                                    3. Uso Aceptable (banner + motd)
+#   web   puerto 80                  4. Acceso Remoto
+#   los tres                         5. Mantenimiento (healthcheck + restart
+#                                       + scripts/mantenimiento.sh)
+#                                    6. Incidencias (scripts/incidencias.sh)
 #
 # IP_UBUNTU y RED_PERMITIDA vienen del archivo .env (se genera con un
 # comando del README).
 # ---------------------------------------------------------------------------
+
+# Política 5: cada 15 s Docker comprueba que el puerto del servicio esté en
+# escucha (LISTEN) leyendo /proc/net/tcp. No abre conexiones, así que no
+# deja ruido en los logs. Tras 3 fallos seguidos lo marca "unhealthy".
+# Puertos en hexadecimal: 21 = 0015, 22 = 0016, 80 = 0050
+x-salud: &salud
+  interval: 15s
+  timeout: 3s
+  retries: 3
+  start_period: 10s
 
 services:
 
@@ -20,13 +36,21 @@ services:
     image: politicas-ftp:latest
     container_name: ftp
     hostname: ftp
+    # Política 5: un proceso init mínimo como PID 1. Sin él, vsftpd (PID 1)
+    # se cae con un fallo de segmento tras varias conexiones abortadas
+    # (por ejemplo, un escaneo de puertos)
+    init: true
     environment:
       IP_UBUNTU: ${IP_UBUNTU:?Falta IP_UBUNTU. Ejecuta primero el comando que crea el archivo .env (ver README)}
     ports:
       - "21:21"
       - "40000-40009:40000-40009"
+    healthcheck:
+      <<: *salud
+      test: ["CMD", "grep", "-q", ":0015 00000000:0000 0A", "/proc/net/tcp"]
     networks:
       - red-politicas
+    # Política 5: si el proceso se cae, Docker lo vuelve a levantar
     restart: unless-stopped
 
   # ------------------------ Política 2: Contraseñas -------------------------
@@ -35,13 +59,17 @@ services:
     image: politicas-ssh:latest
     container_name: ssh
     hostname: ssh
+    init: true
     ports:
       - "2222:22"
+    healthcheck:
+      <<: *salud
+      test: ["CMD", "grep", "-q", ":0016 00000000:0000 0A", "/proc/net/tcp"]
     networks:
       - red-politicas
     restart: unless-stopped
 
-  # ----------------------- Política 3: Acceso Remoto ------------------------
+  # ----------------------- Política 4: Acceso Remoto ------------------------
   web:
     image: httpd:2.4
     container_name: web
@@ -59,6 +87,9 @@ services:
       sh -c "grep -q 'httpd-acceso.conf' /usr/local/apache2/conf/httpd.conf ||
              echo 'Include conf/extra/httpd-acceso.conf' >> /usr/local/apache2/conf/httpd.conf;
              exec httpd-foreground"
+    healthcheck:
+      <<: *salud
+      test: ["CMD", "grep", "-q", ":0050 00000000:0000 0A", "/proc/net/tcp"]
     networks:
       - red-politicas
     restart: unless-stopped
@@ -66,3 +97,7 @@ services:
 networks:
   red-politicas:
     name: red-politicas
+    driver_opts:
+      # Nombre fijo de la interfaz en Ubuntu: lo usa la regla de firewall
+      # de la política 4 (cadena DOCKER-USER)
+      com.docker.network.bridge.name: br-politicas
