@@ -1,0 +1,11 @@
+# Versión mini: un solo servicio SSH con la política de contraseñas
+# y el aviso de uso aceptable. Levantar con:  docker compose up -d
+services:
+  ssh:
+    build: .
+    image: ssh-politicas-mini
+    container_name: ssh
+    hostname: ssh
+    ports:
+      - "2222:22"   # host 2222 -> contenedor 22
+    restart: unless-stopped
