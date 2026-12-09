@@ -1,0 +1,12 @@
+******************************************************************
+*   SERVIDOR SSH - LABORATORIO DE ADMINISTRACION DE REDES (ITQ)  *
+*                   POLITICA DE USO ACEPTABLE                     *
+*                                                                 *
+*  Acceso exclusivo para usuarios autorizados del laboratorio.    *
+*  Permitido:  tareas de la practica con su propia cuenta.        *
+*  Prohibido:  compartir la cuenta, escalar privilegios, escanear *
+*              la red o usar el equipo para fines personales.     *
+*                                                                 *
+*  Cada intento de acceso se registra. Al continuar, acepta esta  *
+*  politica. Si no esta autorizado, desconectese ahora.           *
+******************************************************************
