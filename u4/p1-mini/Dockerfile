@@ -10,11 +10,16 @@ RUN apt-get update && \
 # rsyslog sin el módulo del kernel (no existe dentro de un contenedor)
     sed -i '/imklog/s/^/#/' /etc/rsyslog.conf
 
-# --- Cuenta de prueba --------------------------------------------------
-#   alumno -> contraseña temporal CADUCADA: debe cambiarla al entrar
+# --- Cuentas de prueba -------------------------------------------------
+#   alumno   -> contraseña temporal CADUCADA: debe cambiarla al entrar
+#   profesor -> contraseña vigente, pero A PUNTO DE CADUCAR (arranque.sh
+#               la deja cambiada hace 87 días: caduca en 3 y sale el aviso)
 RUN useradd -m -s /bin/bash alumno && \
-    echo 'alumno:Temporal#2026' | chpasswd && \
+    useradd -m -s /bin/bash profesor && \
+    echo 'alumno:Temporal#2026'   | chpasswd && \
+    echo 'profesor:Profesor#2026' | chpasswd && \
     chage -M 90 -m 0 -W 7 alumno && \
+    chage -M 90 -m 0 -W 7 profesor && \
     chage -d 0 alumno
 
 # --- Política de contraseñas -------------------------------------------
