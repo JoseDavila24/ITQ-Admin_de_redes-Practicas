@@ -1,0 +1,5 @@
+// Zonas del examen
+zone "DOMINIO" {
+    type master;
+    file "/etc/bind/examen/db.DOMINIO";
+};

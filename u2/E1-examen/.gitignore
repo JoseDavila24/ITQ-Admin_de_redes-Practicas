@@ -1,2 +1,7 @@
+# Archivos que genera iniciar.sh a partir de plantillas/ y .env
+dns/named.conf.local
+dns/db.*
+dhcp/dhcpd.conf
+
 # Concesiones que genera el servidor DHCP al arrancar
 dhcp/dhcpd.leases*

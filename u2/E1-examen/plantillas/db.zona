@@ -1,12 +1,12 @@
 $TTL 86400
-@   IN  SOA ns1.chema.osvp. admin.chema.osvp. (
-        1       ; Serial (súbelo en cada cambio)
+@   IN  SOA ns1.DOMINIO. admin.DOMINIO. (
+        SERIAL  ; Serial (súbelo en cada cambio)
         3600    ; Refresh
         1800    ; Retry
         604800  ; Expire
         86400 ) ; TTL negativo
 
-@       IN  NS   ns1.chema.osvp.
+@       IN  NS   ns1.DOMINIO.
 @       IN  A    192.168.50.2
 ns1     IN  A    192.168.50.2
 dns     IN  A    192.168.50.2
