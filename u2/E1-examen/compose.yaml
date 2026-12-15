@@ -3,11 +3,15 @@ name: examen-u2-e1
 # ---------------------------------------------------------------------------
 # Examen U2-E1: SSH, FTP, DNS y DHCP en una red Docker aislada
 #
-#   dns   192.168.50.2    BIND9, zona chema.osvp
+#   dns   192.168.50.2    BIND9, zona ${ALUMNO}.osvp
 #   dhcp  192.168.50.3    ISC DHCP, rango 192.168.50.100 - 192.168.50.200
 #   pc1   192.168.50.11   SSH publicado en el puerto ${SSH_PC1_PORT} del Ubuntu
 #   pc2   192.168.50.12   Servidor FTP de destino
-#   pc3   (por DHCP)      Arranca con una IP temporal de Docker (.240 - .254)
+#   pc3   (por DHCP)      No está aquí: se crea después con "docker run"
+#                         (ver README) y arranca con una IP temporal de Docker
+#
+# Antes de levantarlo, ./iniciar.sh valida ALUMNO en .env y genera la
+# configuración de dns/ y dhcp/ a partir de plantillas/.
 #
 # Los rangos no se pisan: IPs fijas (.2 - .12), DHCP (.100 - .200) y
 # las que reparte Docker (ip_range .240/28).
@@ -22,7 +26,7 @@ x-pc: &pc
   cap_add:
     - NET_ADMIN          # Necesario para "ip addr flush" y dhclient
   dns: 192.168.50.2
-  dns_search: chema.osvp
+  dns_search: ${ALUMNO}.osvp
   restart: unless-stopped
 
 services:
@@ -69,13 +73,6 @@ services:
     networks:
       red-examen:
         ipv4_address: 192.168.50.12
-
-  pc3:
-    <<: *pc
-    container_name: pc3
-    hostname: pc3
-    networks:
-      - red-examen
 
 networks:
   red-examen:
